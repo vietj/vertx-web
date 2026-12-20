@@ -17,7 +17,8 @@ package io.vertx.ext.web.tests.impl;
 
 import io.vertx.ext.web.MatchingEngine;
 import io.vertx.ext.web.Router;
-import io.vertx.ext.web.impl.RouteImpl;
+import io.vertx.ext.web.impl.RouterImpl;
+import io.vertx.ext.web.impl.routing.RouteRegexBuilder;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -68,10 +69,15 @@ final class PathParamRoutes {
   }
 
   /**
-   * @return the regex of the route
+   * @return the regex of a route of the router, {@code null} for a path without params
    */
   static Pattern pattern(Router router, String path) {
-    return ((RouteImpl) router.route(path)).state().getPattern();
+    // the router checks the path
+    router.route(path);
+    if (path.indexOf(':') == -1) {
+      return null;
+    }
+    return Pattern.compile(RouteRegexBuilder.create(((RouterImpl) router).matchingEngine()).pathRegex(path));
   }
 
   /**

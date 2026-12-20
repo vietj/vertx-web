@@ -16,6 +16,7 @@
 
 package io.vertx.ext.web.impl;
 
+import io.vertx.router.matcher.RouteMatcher;
 import io.netty.handler.codec.http.HttpHeaderNames;
 import io.vertx.codegen.annotations.Nullable;
 import io.vertx.core.*;
@@ -67,8 +68,8 @@ public class RoutingContextImpl extends RoutingContextImplBase {
   private volatile boolean isSessionAccessed = false;
   private volatile boolean endHandlerCalled = false;
 
-  public RoutingContextImpl(String mountPoint, RouterImpl router, HttpServerRequest request, Set<RouteImpl> routes) {
-    super(mountPoint, routes, router);
+  public RoutingContextImpl(String mountPoint, RouterImpl router, HttpServerRequest request, RouteMatcher<RouteImpl> routing) {
+    super(mountPoint, routing, router);
     this.router = router;
     this.request = new HttpServerRequestWrapper(request, router.getAllowForward(), this);
     this.body = new RequestBodyImpl(this);
@@ -532,7 +533,8 @@ public class RoutingContextImpl extends RoutingContextImplBase {
   }
 
   private void doFail() {
-    this.iter = router.iterator();
+    this.routing = router.routing();
+    this.matches = null;
     currentRoute = null;
     next();
   }

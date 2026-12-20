@@ -13,7 +13,7 @@
  *
  *  You may elect to redistribute this code under either of these licenses.
  */
-package io.vertx.ext.web.impl.regex;
+package io.vertx.ext.web.impl.routing;
 
 import io.vertx.ext.web.MatchingEngine;
 
@@ -36,8 +36,13 @@ import java.util.List;
  */
 public abstract class RouteRegexBuilder {
 
+  /**
+   * Whether the names of path params follow the extended rule, that end users select with a system property.
+   */
+  public static final boolean EXTENDED_PARAM_NAMES = Boolean.getBoolean("io.vertx.web.route.param.extended-pattern");
+
   // The name of a param, and of its type
-  public static final String PARAM_NAME = Boolean.getBoolean("io.vertx.web.route.param.extended-pattern") ?
+  public static final String PARAM_NAME = EXTENDED_PARAM_NAMES ?
     "[A-Za-z_$][A-Za-z0-9_$-]*" :
     "[A-Za-z0-9_]+";
 

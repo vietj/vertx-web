@@ -3184,6 +3184,138 @@ public class RouterTest extends WebTestBase {
   }
 
   @Test
+  public void testRouteRestParamValue() throws Exception {
+    router.route("/foo*").handler(rc -> rc.response().end("[" + rc.pathParam("*") + "]"));
+    testRequest(HttpMethod.GET, "/foo", 200, "OK", "[]");
+    testRequest(HttpMethod.GET, "/foo/", 200, "OK", "[/]");
+    // the prefix is not bound to a path segment
+    testRequest(HttpMethod.GET, "/foobar/x", 200, "OK", "[bar/x]");
+    testRequest(HttpMethod.GET, "/fo", 404, "Not Found");
+  }
+
+  @Test
+  public void testRouteRestParamValueOnRoot() throws Exception {
+    router.route("/*").handler(rc -> rc.response().end("[" + rc.pathParam("*") + "]"));
+    testRequest(HttpMethod.GET, "/", 200, "OK", "[]");
+    testRequest(HttpMethod.GET, "/abc", 200, "OK", "[abc]");
+    testRequest(HttpMethod.GET, "/abc/def", 200, "OK", "[abc/def]");
+  }
+
+  @Test
+  public void testRouteRestParamAfterParam() throws Exception {
+    router.route("/v/:version*").handler(rc -> rc.response().end(rc.pathParam("version") + "[" + rc.pathParam("*") + "]"));
+    testRequest(HttpMethod.GET, "/v/1/files", 200, "OK", "1[/files]");
+    testRequest(HttpMethod.GET, "/v/12", 200, "OK", "12[]");
+    testRequest(HttpMethod.GET, "/v/1x/y", 200, "OK", "1x[/y]");
+    testRequest(HttpMethod.GET, "/v/", 404, "Not Found");
+  }
+
+  @Test
+  public void testRouteRestParamIsDecoded() throws Exception {
+    router.route("/c/*").handler(rc -> rc.response().end("[" + rc.pathParam("*") + "]"));
+    testRequest(HttpMethod.GET, "/c/a%20b/c", 200, "OK", "[a b/c]");
+  }
+
+  @Test
+  public void testRouteRestParamAfterParamIsNotDecoded() throws Exception {
+    router.route("/d/:id/*").handler(rc -> rc.response().end("[" + rc.pathParam("*") + "]"));
+    testRequest(HttpMethod.GET, "/d/1/a%20b", 200, "OK", "[a%20b]");
+  }
+
+  @Test
+  public void testParamsInSegmentAreGreedy() throws Exception {
+    router.route("/files/:name.:ext").handler(rc -> rc.response().end(rc.pathParam("name") + "|" + rc.pathParam("ext")));
+    testRequest(HttpMethod.GET, "/files/a.gz", 200, "OK", "a|gz");
+    // the first param captures as much as it can
+    testRequest(HttpMethod.GET, "/files/a.tar.gz", 200, "OK", "a.tar|gz");
+    testRequest(HttpMethod.GET, "/files/a.", 404, "Not Found");
+    testRequest(HttpMethod.GET, "/files/.b", 404, "Not Found");
+    testRequest(HttpMethod.GET, "/files/ab", 404, "Not Found");
+  }
+
+  @Test
+  public void testParamWithLiteralSuffix() throws Exception {
+    router.route("/file/:name.json").handler(rc -> rc.response().end(rc.pathParam("name")));
+    testRequest(HttpMethod.GET, "/file/a.json", 200, "OK", "a");
+    testRequest(HttpMethod.GET, "/file/a.b.json", 200, "OK", "a.b");
+    testRequest(HttpMethod.GET, "/file/.json", 404, "Not Found");
+    testRequest(HttpMethod.GET, "/file/ajson", 404, "Not Found");
+  }
+
+  @Test
+  public void testAdjacentParams() throws Exception {
+    router.route("/blah/:a:foo").handler(rc -> rc.response().end(rc.pathParam("a") + "|" + rc.pathParam("foo")));
+    // the first param captures as much as it can, each param captures at least one char
+    testRequest(HttpMethod.GET, "/blah/xyz", 200, "OK", "xy|z");
+    testRequest(HttpMethod.GET, "/blah/x", 404, "Not Found");
+  }
+
+  @Test
+  public void testParamRequiresValue() throws Exception {
+    router.route("/foo/:id").handler(rc -> rc.response().end(rc.pathParam("id")));
+    testRequest(HttpMethod.GET, "/foo/", 404, "Not Found");
+    testRequest(HttpMethod.GET, "/foo", 404, "Not Found");
+  }
+
+  @Test
+  public void testSlashPathsWithParamsStrict() throws Exception {
+    router.route("/foo/:id/").handler(rc -> rc.response().end(rc.pathParam("id")));
+    testRequest(HttpMethod.GET, "/foo/123", 404, "Not Found");
+    testRequest(HttpMethod.GET, "/foo/123/", 200, "OK", "123");
+    testRequest(HttpMethod.GET, "/foo/123//", 200, "OK", "123");
+  }
+
+  @Test
+  public void testParamValueIsDecoded() throws Exception {
+    router.route("/b/:p").handler(rc -> rc.response().end(rc.pathParam("p")));
+    testRequest(HttpMethod.GET, "/b/%61", 200, "OK", "a");
+    // plus is not a space in a path
+    testRequest(HttpMethod.GET, "/b/a+b", 200, "OK", "a+b");
+  }
+
+  @Test
+  public void testTypedParamsInSegment() throws Exception {
+    router.route("/t/:a::integer-:b::integer").handler(rc -> rc.response().end(rc.pathParam("a") + "|" + rc.pathParam("b")));
+    testRequest(HttpMethod.GET, "/t/1-2", 200, "OK", "1|2");
+    testRequest(HttpMethod.GET, "/t/-1--2", 200, "OK", "-1|-2");
+    testRequest(HttpMethod.GET, "/t/1-x", 404, "Not Found");
+  }
+
+  @Test
+  public void testExactPathAndParamBothMatch() throws Exception {
+    router.route("/users/me").handler(rc -> {
+      rc.put("matched", "me;");
+      rc.next();
+    });
+    router.route("/users/:id").handler(rc -> rc.response().end(rc.get("matched", "") + "id=" + rc.pathParam("id")));
+    testRequest(HttpMethod.GET, "/users/me", 200, "OK", "me;id=me");
+    testRequest(HttpMethod.GET, "/users/you", 200, "OK", "id=you");
+  }
+
+  @Test
+  public void testMatchingRoutesAreCalledInOrder() throws Exception {
+    String[] paths = {"/x/:p/*", "/x/:p/test", "/x/a/test", "/x/*"};
+    for (int i = 0; i < paths.length; i++) {
+      int idx = i;
+      router.route(paths[i]).handler(rc -> {
+        rc.put("matched", rc.get("matched", "") + idx);
+        rc.next();
+      });
+    }
+    router.route().handler(rc -> rc.response().end(rc.<String>get("matched", "")));
+    testRequest(HttpMethod.GET, "/x/a/test", 200, "OK", "0123");
+    testRequest(HttpMethod.GET, "/x/a/", 200, "OK", "03");
+    testRequest(HttpMethod.GET, "/x/b/test", 200, "OK", "013");
+  }
+
+  @Test
+  public void testPathIsCaseSensitive() throws Exception {
+    router.route("/foo").handler(rc -> rc.response().end());
+    testRequest(HttpMethod.GET, "/foo", 200, "OK");
+    testRequest(HttpMethod.GET, "/Foo", 404, "Not Found");
+  }
+
+  @Test
   public void testEscapeURIParam() throws Exception {
 
     String source = "\u00e9";

@@ -21,6 +21,7 @@ module io.vertx.web {
 
   requires io.vertx.core;
   requires io.vertx.core.logging;
+  requires io.vertx.router;
   requires io.vertx.web.common;
   requires io.vertx.eventbusbridge;
 
@@ -45,6 +46,7 @@ module io.vertx.web {
   exports io.vertx.ext.web.sstore;
   exports io.vertx.ext.web.internal.handler;
 
+  exports io.vertx.ext.web.impl.routing to io.vertx.web.tests;
   exports io.vertx.ext.web.impl to io.vertx.web.tests, io.vertx.web.validation, io.vertx.web.apiservice, io.vertx.web.graphql;
   exports io.vertx.ext.web.sstore.impl to io.vertx.web.tests, io.vertx.web.sstore.redis, io.vertx.web.sstore.caffeine;
   exports io.vertx.ext.web.handler.impl to io.vertx.web.tests;

@@ -21,7 +21,7 @@ import io.vertx.core.http.HttpMethod;
 import io.vertx.ext.web.Route;
 import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
-import io.vertx.ext.web.impl.regex.RouteRegexBuilder;
+import io.vertx.ext.web.impl.routing.RouteRegexBuilder;
 
 import java.util.*;
 import java.util.regex.Matcher;
@@ -163,7 +163,7 @@ public class RouteImpl implements Route {
       throw new IllegalStateException("Sub router cannot be mounted on an exact path.");
     }
     // Parameters are allowed but full regex patterns not
-    if (state.getPath() == null && state.getPattern() != null) {
+    if (state.getPath() == null && state.getRegex() != null) {
       throw new IllegalStateException("Sub router cannot be mounted on a regular expression path.");
     }
     // No other handler can be registered before or after this call (but they can on a new route object for the same path)
@@ -221,6 +221,7 @@ public class RouteImpl implements Route {
   @Override
   public synchronized Route useNormalizedPath(boolean useNormalizedPath) {
     state = state.setUseNormalizedPath(useNormalizedPath);
+    router.routeChanged();
     return this;
   }
 
@@ -237,7 +238,7 @@ public class RouteImpl implements Route {
 
   @Override
   public boolean isRegexPath() {
-    return state.getPattern() != null;
+    return state.isPatternPath();
   }
 
   @Override
@@ -253,6 +254,7 @@ public class RouteImpl implements Route {
   @Override
   public synchronized Route setRegexGroupsNames(List<String> groups) {
     state = state.setGroups(groups);
+    router.routeChanged();
     return this;
   }
 
@@ -280,6 +282,7 @@ public class RouteImpl implements Route {
   }
 
   private synchronized void setPath(String path) {
+    RouteState state = this.state;
     // See if the path is a wildcard "*" is present - If so we need to configure this path to be not exact
     if (path.charAt(path.length() - 1) != '*') {
       state = state.setExactPath(true);
@@ -291,45 +294,23 @@ public class RouteImpl implements Route {
 
     state = state.setPathEndsWithSlash(state.getPath().endsWith("/"));
 
-    // See if the path contains ":" - if so then it contains parameter capture groups and we have to generate
-    // a regex for that
-    int params = 0;
-    for (int i = 0; i < path.length(); i++) {
-      if (path.charAt(i) == ':') {
-        params++;
-      }
+    if (path.indexOf(':') != -1) {
+      // The path declares params: it replaces a regex set before, and the names of its groups
+      state = state.setRegex(null);
+      state = state.setGroups(null);
     }
-    if (params > 0) {
-      int found = createPatternRegex(path);
-      if (params != found) {
-        throw new IllegalArgumentException("path param does not follow the variable naming rules, expected (" + params + ") found (" + found + ")");
-      }
-    }
+    router.validateRoute(state);
+    this.state = state;
+    router.routeChanged();
   }
 
   private synchronized void setRegex(String regex) {
-    state = state.setPattern(Pattern.compile(regex));
+    RouteState state = this.state;
+    state = state.setRegex(regex);
     state = state.setExactPath(true);
-    findNamedGroups(state.getPattern().pattern());
-  }
-
-  private synchronized void findNamedGroups(String path) {
-    Matcher m = RE_TOKEN_NAME_SEARCH.matcher(path);
-    while (m.find()) {
-      state = state.addNamedGroupInRegex(m.group(1));
-    }
-  }
-
-  // Allow end users to select either the regular valid characters or the extender pattern
-  // Pattern for (?<token name>) in path
-  private static final Pattern RE_TOKEN_NAME_SEARCH = Pattern.compile("\\(\\?<(" + RouteRegexBuilder.PARAM_NAME + ")>");
-
-  private synchronized int createPatternRegex(String path) {
-    RouteRegexBuilder builder = RouteRegexBuilder.create(router.getPathMatching());
-    String regex = builder.pathRegex(path);
-    state = state.setGroups(builder.groups());
-    state = state.setPattern(Pattern.compile(regex));
-    return builder.colons();
+    router.validateRoute(state);
+    this.state = state;
+    router.routeChanged();
   }
 
   private void checkPath(String path) {

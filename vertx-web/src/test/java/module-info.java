@@ -36,6 +36,8 @@ open module io.vertx.web.tests {
   requires io.vertx.testing.junit5;
   requires io.vertx.eventbusbridge;
   requires io.vertx.web;
+  requires io.vertx.router;
+  requires io.vertx.router.tests;
   requires io.vertx.web.client;
   requires io.vertx.web.common;
   requires junit;
