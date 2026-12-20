@@ -1094,10 +1094,18 @@ public final class RouteState {
 
         if (m.groupCount() > 0) {
           if (!exactPath) {
-            context.matchRest = m.start("rest");
-            // always replace
-            context.pathParams()
-              .put("*", path.substring(context.matchRest));
+            int rest = m.start("rest");
+            if (rest == -1) {
+              // the request misses the final slash, same as a path without params
+              context.matchRest = path.length();
+              context.pathParams()
+                .put("*", "/");
+            } else {
+              context.matchRest = rest;
+              // always replace
+              context.pathParams()
+                .put("*", path.substring(context.matchRest));
+            }
           }
 
           if (!isEmpty(groups)) {

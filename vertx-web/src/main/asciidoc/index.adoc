@@ -300,6 +300,12 @@ In the following example the handler will be called for any request with a URI p
 
 For example `/some/path/foo.html` and `/some/path/otherdir/blah.css` would both match.
 
+The final slash of the path is optional: `/some/path` matches as well, and the `*` path parameter is then `/`.
+This also holds when the path declares parameters: `/some/:param/*` matches `/some/value`.
+
+NOTE: Before Vert.x 5.3, a path with parameters required its final slash: `/some/:param/*` did not match
+`/some/value`, unlike a path without parameters. Both kinds of path now behave the same.
+
 [source,$lang]
 ----
 {@link examples.WebExamples#example3_1}

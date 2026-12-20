@@ -211,8 +211,8 @@ public class RouteRegexBuilderTest {
     }
     // a segment followed by another one is matched once
     assertEquals("/(?>(?<p0>[^/]+)(?=/))/(?<p1>[^/]+)/?", PathParamRoutes.pattern(router, "/:a/:b").pattern());
-    // only the rest differs
-    assertEquals("/(?>(?<p0>[^/]+)(?=/))/(?<rest>(?s:.*))", PathParamRoutes.pattern(router, "/:a/*").pattern());
+    // the final slash is optional: the segment ends at a slash or at the end of the path, and the rest differs
+    assertEquals("/(?>(?<p0>[^/]+)(?=/|\\z))(?:/(?<rest>(?s:.*)))?", PathParamRoutes.pattern(router, "/:a/*").pattern());
     assertEquals("/(?<p0>[^/]+)(?<rest>(?s:.*))", PathParamRoutes.pattern(router, "/:a*").pattern());
   }
 

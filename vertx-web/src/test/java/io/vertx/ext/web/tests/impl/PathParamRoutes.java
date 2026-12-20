@@ -107,7 +107,8 @@ final class PathParamRoutes {
           return "expected param " + i + "=" + expected.group(group) + " and not " + actual.group(group);
         }
       }
-      if (wildcard && !expected.group("rest").equals(actual.group("rest"))) {
+      // the rest is null when the path misses the optional final slash
+      if (wildcard && !java.util.Objects.equals(expected.group("rest"), actual.group("rest"))) {
         return "expected rest=" + expected.group("rest") + " and not " + actual.group("rest");
       }
     }

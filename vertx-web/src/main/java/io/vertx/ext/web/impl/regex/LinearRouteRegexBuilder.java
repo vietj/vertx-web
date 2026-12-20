@@ -86,13 +86,14 @@ final class LinearRouteRegexBuilder extends RouteRegexBuilder {
   }
 
   /**
-   * A segment that declares params and that another segment follows is an atomic group: the params of a segment
-   * cannot match a slash, so what follows the segment does not depend on how its params split it, and the regex
-   * engine must not try the other ways to split a segment each time something fails after it.
+   * A segment that declares params and that is always followed by something known (a slash, or the end of the path
+   * when the final slash is optional) is an atomic group: the params of a segment cannot match a slash, so what
+   * follows the segment does not depend on how its params split it, and the regex engine must not try the other ways
+   * to split a segment each time something fails after it.
    */
   @Override
-  String segmentRegex(RoutePath.Segment segment, String regex, boolean followedBySlash) {
-    return segment.hasParams() && followedBySlash ? "(?>" + regex + "(?=/))" : regex;
+  String segmentRegex(RoutePath.Segment segment, String regex, String after) {
+    return segment.hasParams() && after != null ? "(?>" + regex + "(?=" + after + "))" : regex;
   }
 
   @Override

@@ -58,7 +58,7 @@ final class LegacyRouteRegexBuilder extends RouteRegexBuilder {
   }
 
   @Override
-  String segmentRegex(RoutePath.Segment segment, String regex, boolean followedBySlash) {
+  String segmentRegex(RoutePath.Segment segment, String regex, String after) {
     // a segment is what it declares
     return regex;
   }

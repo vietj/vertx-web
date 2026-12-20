@@ -3163,6 +3163,27 @@ public class RouterTest extends WebTestBase {
   }
 
   @Test
+  public void testPathBeginWithTrailingSlashMatchesWithoutSlash() throws Exception {
+    router.route("/some/path/*").handler(rc -> rc.response().end("[" + rc.pathParam("*") + "]"));
+    // the final slash of the prefix is optional
+    testRequest(HttpMethod.GET, "/some/path", 200, "OK", "[/]");
+    testRequest(HttpMethod.GET, "/some/path/", 200, "OK", "[]");
+    testRequest(HttpMethod.GET, "/some/path/x", 200, "OK", "[x]");
+    testRequest(HttpMethod.GET, "/some/patha", 404, "Not Found");
+  }
+
+  @Test
+  public void testPathBeginWithParamMatchesWithoutSlash() throws Exception {
+    router.route("/foo/:id/*").handler(rc -> rc.response().end(rc.pathParam("id") + "[" + rc.pathParam("*") + "]"));
+    // same as a path without params, the final slash of the prefix is optional
+    testRequest(HttpMethod.GET, "/foo/1", 200, "OK", "1[/]");
+    testRequest(HttpMethod.GET, "/foo/1/", 200, "OK", "1[]");
+    testRequest(HttpMethod.GET, "/foo/1/x/y", 200, "OK", "1[x/y]");
+    testRequest(HttpMethod.GET, "/foo", 404, "Not Found");
+    testRequest(HttpMethod.GET, "/foo/", 404, "Not Found");
+  }
+
+  @Test
   public void testEscapeURIParam() throws Exception {
 
     String source = "\u00e9";

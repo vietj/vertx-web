@@ -100,7 +100,11 @@ public class PathParamsRoutingTest extends WebTestBase {
   public void testWildcard() {
     route("/static/:name.:ext/*", "name", "ext", "*");
     testRequest(HttpMethod.GET, "/static/a.b.c/d/e", 200, "a.b|c|d/e");
-    testRequest(HttpMethod.GET, "/static/a.b", 404, "Not Found");
+    // the final slash is optional, like for a path without params
+    testRequest(HttpMethod.GET, "/static/a.b.c", 200, "a.b|c|/");
+    testRequest(HttpMethod.GET, "/static/a.b.c/", 200, "a.b|c|");
+    testRequest(HttpMethod.GET, "/static/a.b.cd/e", 200, "a.b|cd|e");
+    testRequest(HttpMethod.GET, "/static/ab", 404, "Not Found");
   }
 
   /**

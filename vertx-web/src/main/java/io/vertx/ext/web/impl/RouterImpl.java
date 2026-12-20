@@ -385,7 +385,14 @@ public class RouterImpl implements Router {
     // regex
     if (ctx.restIndex() != -1) {
       // if we're on a sub router already we need to skip the matched path
-      return ctx.basePath();
+      String basePath = ctx.basePath();
+      String routePath = route.getPath();
+      if (routePath != null && routePath.endsWith("/") && !basePath.endsWith("/")) {
+        // the request misses the final slash of the mount path, the mount point keeps it
+        // like it does for a path without params
+        basePath += "/";
+      }
+      return basePath;
     } else {
       // failure did not match
       throw new IllegalStateException("Sub routers must be mounted on paths (constant or parameterized)");

@@ -120,9 +120,13 @@ public abstract class RouteRegexBuilder {
   private String build(RoutePath routePath) {
     StringBuilder sb = new StringBuilder();
     int group = 0;
-    for (int i = 0; i < routePath.segments().size(); i++) {
+    // The final slash of a path ending with /* is optional, like for a path without params: the last segment, which
+    // is empty, and the rest are then matched together or not at all
+    boolean optionalSlash = routePath.wildcard() && routePath.endsWithSlash();
+    int size = routePath.segments().size() - (optionalSlash ? 1 : 0);
+    for (int i = 0; i < size; i++) {
       RoutePath.Segment segment = routePath.segments().get(i);
-      boolean last = i == routePath.segments().size() - 1;
+      boolean last = i == size - 1;
       // each param of the segment is a capture group
       Iterator<String> paramRegexes = paramRegexes(segment).iterator();
       StringBuilder regex = new StringBuilder();
@@ -133,9 +137,11 @@ public abstract class RouteRegexBuilder {
           regex.append(quote(((RoutePath.Literal) part).text()));
         }
       }
-      sb.append('/').append(segmentRegex(segment, regex.toString(), !last));
+      sb.append('/').append(segmentRegex(segment, regex.toString(), last ? (optionalSlash ? "/|\\z" : null) : "/"));
     }
-    if (routePath.wildcard()) {
+    if (optionalSlash) {
+      sb.append("(?:/(?<rest>").append(restRegex()).append("))?");
+    } else if (routePath.wildcard()) {
       sb.append("(?<rest>").append(restRegex()).append(')');
     } else if (!routePath.endsWithSlash()) {
       sb.append("/?");
@@ -169,10 +175,11 @@ public abstract class RouteRegexBuilder {
 
   /**
    * @param regex the regex of the literals and of the params of a segment
-   * @param followedBySlash whether another segment follows this one
+   * @param after the regex of what always follows the segment: a slash when another segment follows this one, a
+   *              slash or the end of the path when the final slash is optional, {@code null} when it is not known
    * @return the regex of a segment
    */
-  abstract String segmentRegex(RoutePath.Segment segment, String regex, boolean followedBySlash);
+  abstract String segmentRegex(RoutePath.Segment segment, String regex, String after);
 
   /**
    * @return the regex of what a trailing {@code *} captures
