@@ -13,7 +13,7 @@
  *
  *  You may elect to redistribute this code under either of these licenses.
  */
-package io.vertx.ext.web.impl.regex;
+package io.vertx.ext.web.impl.routing;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -58,7 +58,7 @@ final class LegacyRouteRegexBuilder extends RouteRegexBuilder {
   }
 
   @Override
-  String segmentRegex(RoutePath.Segment segment, String regex, boolean followedBySlash) {
+  String segmentRegex(RoutePath.Segment segment, String regex, String after) {
     // a segment is what it declares
     return regex;
   }

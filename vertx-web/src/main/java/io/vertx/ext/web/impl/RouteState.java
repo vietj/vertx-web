@@ -18,11 +18,8 @@ package io.vertx.ext.web.impl;
 import io.vertx.core.Handler;
 import io.vertx.core.http.HttpMethod;
 import io.vertx.core.http.HttpServerRequest;
-import io.vertx.core.internal.ContextInternal;
-import io.vertx.core.internal.http.HttpServerRequestInternal;
 import io.vertx.core.internal.logging.Logger;
 import io.vertx.core.internal.logging.LoggerFactory;
-import io.vertx.core.internal.net.RFC3986;
 import io.vertx.core.net.HostAndPort;
 import io.vertx.ext.web.MIMEHeader;
 import io.vertx.ext.web.Router;
@@ -30,7 +27,6 @@ import io.vertx.ext.web.RoutingContext;
 import io.vertx.ext.web.handler.*;
 
 import java.util.*;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -96,17 +92,17 @@ public final class RouteState {
   private final List<Handler<RoutingContext>> contextHandlers;
   private final List<Handler<RoutingContext>> failureHandlers;
   private final boolean added;
-  private final Pattern pattern;
+  // The regex set as the path of the route, as it was set
+  private final String regex;
   private final List<String> groups;
   private final boolean useNormalizedPath;
-  private final Set<String> namedGroupsInRegex;
   private final Pattern virtualHostPattern;
   private final boolean pathEndsWithSlash;
   private final boolean exclusive;
   private final boolean exactPath;
   private final Router subRouter;
 
-  private RouteState(RouteImpl route, Map<String, Object> metadata, String path, String name, int order, boolean enabled, Set<HttpMethod> methods, Set<MIMEHeader> consumes, boolean emptyBodyPermittedWithConsumes, Set<MIMEHeader> produces, List<Handler<RoutingContext>> contextHandlers, List<Handler<RoutingContext>> failureHandlers, boolean added, Pattern pattern, List<String> groups, boolean useNormalizedPath, Set<String> namedGroupsInRegex, Pattern virtualHostPattern, boolean pathEndsWithSlash, boolean exclusive, boolean exactPath, Router subRouter) {
+  private RouteState(RouteImpl route, Map<String, Object> metadata, String path, String name, int order, boolean enabled, Set<HttpMethod> methods, Set<MIMEHeader> consumes, boolean emptyBodyPermittedWithConsumes, Set<MIMEHeader> produces, List<Handler<RoutingContext>> contextHandlers, List<Handler<RoutingContext>> failureHandlers, boolean added, String regex, List<String> groups, boolean useNormalizedPath, Pattern virtualHostPattern, boolean pathEndsWithSlash, boolean exclusive, boolean exactPath, Router subRouter) {
     this.route = route;
     this.metadata = metadata;
     this.path = path;
@@ -120,10 +116,9 @@ public final class RouteState {
     this.contextHandlers = contextHandlers;
     this.failureHandlers = failureHandlers;
     this.added = added;
-    this.pattern = pattern;
+    this.regex = regex;
     this.groups = groups;
     this.useNormalizedPath = useNormalizedPath;
-    this.namedGroupsInRegex = namedGroupsInRegex;
     this.virtualHostPattern = virtualHostPattern;
     this.pathEndsWithSlash = pathEndsWithSlash;
     this.exclusive = exclusive;
@@ -149,7 +144,6 @@ public final class RouteState {
       null,
       null,
       true,
-      null,
       null,
       false,
       false,
@@ -187,10 +181,9 @@ public final class RouteState {
       this.contextHandlers,
       this.failureHandlers,
       this.added,
-      this.pattern,
+      this.regex,
       this.groups,
       this.useNormalizedPath,
-      this.namedGroupsInRegex,
       this.virtualHostPattern,
       this.pathEndsWithSlash,
       this.exclusive,
@@ -221,10 +214,9 @@ public final class RouteState {
       this.contextHandlers,
       this.failureHandlers,
       this.added,
-      this.pattern,
+      this.regex,
       this.groups,
       this.useNormalizedPath,
-      this.namedGroupsInRegex,
       this.virtualHostPattern,
       this.pathEndsWithSlash,
       this.exclusive,
@@ -251,10 +243,9 @@ public final class RouteState {
       this.contextHandlers,
       this.failureHandlers,
       this.added,
-      this.pattern,
+      this.regex,
       this.groups,
       this.useNormalizedPath,
-      this.namedGroupsInRegex,
       this.virtualHostPattern,
       this.pathEndsWithSlash,
       this.exclusive,
@@ -281,10 +272,9 @@ public final class RouteState {
       this.contextHandlers,
       this.failureHandlers,
       this.added,
-      this.pattern,
+      this.regex,
       this.groups,
       this.useNormalizedPath,
-      this.namedGroupsInRegex,
       this.virtualHostPattern,
       this.pathEndsWithSlash,
       this.exclusive,
@@ -311,10 +301,9 @@ public final class RouteState {
       this.contextHandlers,
       this.failureHandlers,
       this.added,
-      this.pattern,
+      this.regex,
       this.groups,
       this.useNormalizedPath,
-      this.namedGroupsInRegex,
       this.virtualHostPattern,
       this.pathEndsWithSlash,
       this.exclusive,
@@ -337,10 +326,9 @@ public final class RouteState {
       this.contextHandlers,
       this.failureHandlers,
       this.added,
-      this.pattern,
+      this.regex,
       this.groups,
       this.useNormalizedPath,
-      this.namedGroupsInRegex,
       this.virtualHostPattern,
       this.pathEndsWithSlash,
       this.exclusive,
@@ -370,10 +358,9 @@ public final class RouteState {
       this.contextHandlers,
       this.failureHandlers,
       this.added,
-      this.pattern,
+      this.regex,
       this.groups,
       this.useNormalizedPath,
-      this.namedGroupsInRegex,
       this.virtualHostPattern,
       this.pathEndsWithSlash,
       this.exclusive,
@@ -396,10 +383,9 @@ public final class RouteState {
       this.contextHandlers,
       this.failureHandlers,
       this.added,
-      this.pattern,
+      this.regex,
       this.groups,
       this.useNormalizedPath,
-      this.namedGroupsInRegex,
       this.virtualHostPattern,
       this.pathEndsWithSlash,
       this.exclusive,
@@ -429,10 +415,9 @@ public final class RouteState {
       this.contextHandlers,
       this.failureHandlers,
       this.added,
-      this.pattern,
+      this.regex,
       this.groups,
       this.useNormalizedPath,
-      this.namedGroupsInRegex,
       this.virtualHostPattern,
       this.pathEndsWithSlash,
       this.exclusive,
@@ -459,10 +444,9 @@ public final class RouteState {
       this.contextHandlers,
       this.failureHandlers,
       this.added,
-      this.pattern,
+      this.regex,
       this.groups,
       this.useNormalizedPath,
-      this.namedGroupsInRegex,
       this.virtualHostPattern,
       this.pathEndsWithSlash,
       this.exclusive,
@@ -485,10 +469,9 @@ public final class RouteState {
       this.contextHandlers,
       this.failureHandlers,
       this.added,
-      this.pattern,
+      this.regex,
       this.groups,
       this.useNormalizedPath,
-      this.namedGroupsInRegex,
       this.virtualHostPattern,
       this.pathEndsWithSlash,
       this.exclusive,
@@ -522,10 +505,9 @@ public final class RouteState {
       contextHandlers,
       this.failureHandlers,
       this.added,
-      this.pattern,
+      this.regex,
       this.groups,
       this.useNormalizedPath,
-      this.namedGroupsInRegex,
       this.virtualHostPattern,
       this.pathEndsWithSlash,
       this.exclusive,
@@ -548,10 +530,9 @@ public final class RouteState {
       this.contextHandlers == null ? new ArrayList<>() : new ArrayList<>(this.contextHandlers),
       this.failureHandlers,
       this.added,
-      this.pattern,
+      this.regex,
       this.groups,
       this.useNormalizedPath,
-      this.namedGroupsInRegex,
       this.virtualHostPattern,
       this.pathEndsWithSlash,
       this.exclusive,
@@ -615,10 +596,9 @@ public final class RouteState {
       this.contextHandlers,
       failureHandlers,
       this.added,
-      this.pattern,
+      this.regex,
       this.groups,
       this.useNormalizedPath,
-      this.namedGroupsInRegex,
       this.virtualHostPattern,
       this.pathEndsWithSlash,
       this.exclusive,
@@ -641,10 +621,9 @@ public final class RouteState {
       this.contextHandlers,
       this.failureHandlers == null ? new ArrayList<>() : new ArrayList<>(this.failureHandlers),
       this.added,
-      this.pattern,
+      this.regex,
       this.groups,
       this.useNormalizedPath,
-      this.namedGroupsInRegex,
       this.virtualHostPattern,
       this.pathEndsWithSlash,
       this.exclusive,
@@ -674,10 +653,9 @@ public final class RouteState {
       this.contextHandlers,
       this.failureHandlers,
       added,
-      this.pattern,
+      this.regex,
       this.groups,
       this.useNormalizedPath,
-      this.namedGroupsInRegex,
       this.virtualHostPattern,
       this.pathEndsWithSlash,
       this.exclusive,
@@ -685,11 +663,28 @@ public final class RouteState {
       this.subRouter);
   }
 
-  public Pattern getPattern() {
-    return pattern;
+  /**
+   * @return the regex set as the path of the route, as it was set, {@code null} when the route has none
+   */
+  public String getRegex() {
+    return regex;
   }
 
-  RouteState setPattern(Pattern pattern) {
+  /**
+   * @return whether the path of the route declares params, and the route has no regex
+   */
+  public boolean isParamPath() {
+    return regex == null && path != null && path.indexOf(':') != -1;
+  }
+
+  /**
+   * @return whether the path of the route is a pattern: a regex, or a path that declares params
+   */
+  public boolean isPatternPath() {
+    return regex != null || (path != null && path.indexOf(':') != -1);
+  }
+
+  RouteState setRegex(String regex) {
     return new RouteState(
       this.route,
       this.metadata,
@@ -704,10 +699,9 @@ public final class RouteState {
       this.contextHandlers,
       this.failureHandlers,
       this.added,
-      pattern,
+      regex,
       this.groups,
       this.useNormalizedPath,
-      this.namedGroupsInRegex,
       this.virtualHostPattern,
       this.pathEndsWithSlash,
       this.exclusive,
@@ -715,6 +709,9 @@ public final class RouteState {
       this.subRouter);
   }
 
+  /**
+   * @return the names set for the groups of the regex of the route, {@code null} when none was set
+   */
   public List<String> getGroups() {
     return groups;
   }
@@ -734,10 +731,9 @@ public final class RouteState {
       this.contextHandlers,
       this.failureHandlers,
       this.added,
-      this.pattern,
+      this.regex,
       groups,
       this.useNormalizedPath,
-      this.namedGroupsInRegex,
       this.virtualHostPattern,
       this.pathEndsWithSlash,
       this.exclusive,
@@ -760,10 +756,9 @@ public final class RouteState {
       this.contextHandlers,
       this.failureHandlers,
       this.added,
-      this.pattern,
+      this.regex,
       this.groups == null ? new ArrayList<>() : new ArrayList<>(groups),
       this.useNormalizedPath,
-      this.namedGroupsInRegex,
       this.virtualHostPattern,
       this.pathEndsWithSlash,
       this.exclusive,
@@ -793,74 +788,14 @@ public final class RouteState {
       this.contextHandlers,
       this.failureHandlers,
       this.added,
-      this.pattern,
+      this.regex,
       this.groups,
       useNormalizedPath,
-      this.namedGroupsInRegex,
       this.virtualHostPattern,
       this.pathEndsWithSlash,
       this.exclusive,
       this.exactPath,
       this.subRouter);
-  }
-
-  public Set<String> getNamedGroupsInRegex() {
-    return namedGroupsInRegex;
-  }
-
-  RouteState setNamedGroupsInRegex(Set<String> namedGroupsInRegex) {
-    return new RouteState(
-      this.route,
-      this.metadata,
-      this.path,
-      this.name,
-      this.order,
-      this.enabled,
-      this.methods,
-      this.consumes,
-      this.emptyBodyPermittedWithConsumes,
-      this.produces,
-      this.contextHandlers,
-      this.failureHandlers,
-      this.added,
-      this.pattern,
-      this.groups,
-      this.useNormalizedPath,
-      namedGroupsInRegex,
-      this.virtualHostPattern,
-      this.pathEndsWithSlash,
-      this.exclusive,
-      this.exactPath,
-      this.subRouter);
-  }
-
-  RouteState addNamedGroupInRegex(String namedGroupInRegex) {
-    RouteState newState = new RouteState(
-      this.route,
-      this.metadata,
-      this.path,
-      this.name,
-      this.order,
-      this.enabled,
-      this.methods,
-      this.consumes,
-      this.emptyBodyPermittedWithConsumes,
-      this.produces,
-      this.contextHandlers,
-      this.failureHandlers,
-      this.added,
-      this.pattern,
-      this.groups,
-      this.useNormalizedPath,
-      this.namedGroupsInRegex == null ? new HashSet<>() : new HashSet<>(this.namedGroupsInRegex),
-      this.virtualHostPattern,
-      this.pathEndsWithSlash,
-      this.exclusive,
-      this.exactPath,
-      this.subRouter);
-
-    newState.namedGroupsInRegex.add(namedGroupInRegex);
-    return newState;
   }
 
   public Pattern getVirtualHostPattern() {
@@ -882,10 +817,9 @@ public final class RouteState {
       this.contextHandlers,
       this.failureHandlers,
       this.added,
-      this.pattern,
+      this.regex,
       this.groups,
       this.useNormalizedPath,
-      this.namedGroupsInRegex,
       virtualHostPattern,
       this.pathEndsWithSlash,
       this.exclusive,
@@ -912,10 +846,9 @@ public final class RouteState {
       this.contextHandlers,
       this.failureHandlers,
       this.added,
-      this.pattern,
+      this.regex,
       this.groups,
       this.useNormalizedPath,
-      this.namedGroupsInRegex,
       this.virtualHostPattern,
       pathEndsWithSlash,
       this.exclusive,
@@ -946,10 +879,9 @@ public final class RouteState {
       this.contextHandlers,
       this.failureHandlers,
       this.added,
-      this.pattern,
+      this.regex,
       this.groups,
       this.useNormalizedPath,
-      this.namedGroupsInRegex,
       this.virtualHostPattern,
       this.pathEndsWithSlash,
       this.exclusive,
@@ -972,10 +904,9 @@ public final class RouteState {
       this.contextHandlers,
       this.failureHandlers,
       this.added,
-      this.pattern,
+      this.regex,
       this.groups,
       this.useNormalizedPath,
-      this.namedGroupsInRegex,
       this.virtualHostPattern,
       this.pathEndsWithSlash,
       exclusive,
@@ -1002,10 +933,9 @@ public final class RouteState {
       this.contextHandlers,
       this.failureHandlers,
       this.added,
-      this.pattern,
+      this.regex,
       this.groups,
       this.useNormalizedPath,
-      this.namedGroupsInRegex,
       this.virtualHostPattern,
       this.pathEndsWithSlash,
       this.exclusive,
@@ -1027,10 +957,9 @@ public final class RouteState {
       this.contextHandlers,
       this.failureHandlers,
       this.added,
-      this.pattern,
+      this.regex,
       this.groups,
       this.useNormalizedPath,
-      this.namedGroupsInRegex,
       this.virtualHostPattern,
       this.pathEndsWithSlash,
       this.exclusive,
@@ -1038,11 +967,11 @@ public final class RouteState {
       this.subRouter);
   }
 
-  private boolean containsMethod(HttpServerRequest request) {
-    if (!isEmpty(methods)) {
-      return methods.contains(request.method());
-    }
-    return false;
+  /**
+   * @return whether the route has no methods, or has the method of the request
+   */
+  public boolean matchesMethod(HttpServerRequest request) {
+    return isEmpty(methods) || methods.contains(request.method());
   }
 
   private static <T> boolean isEmpty(Collection<T> collection) {
@@ -1050,112 +979,11 @@ public final class RouteState {
   }
 
   /**
-   * @return 0 if route matches, otherwise it return the status code
+   * Match the headers of the request: what the route consumes and produces, and its virtual host.
+   *
+   * @return 0 if the headers match, otherwise it return the status code
    */
-  public int matches(RoutingContextImplBase context, String mountPoint, boolean failure) {
-
-    if (failure && !hasNextFailureHandler(context) || !failure && !hasNextContextHandler(context)) {
-      return 404;
-    }
-    if (!enabled) {
-      return 404;
-    }
-    HttpServerRequest request = context.request();
-    if (path != null && pattern == null && !pathMatches(mountPoint, context)) {
-      return 404;
-    }
-    if (pattern != null) {
-      // need to reset "rest"
-      context.pathParams()
-        .remove("*");
-
-      String path = useNormalizedPath ? context.normalizedPath() : context.request().path();
-
-      if (mountPoint != null) {
-        int strip = mountPoint.length();
-        // mount point can have significant slash
-        if (mountPoint.charAt(strip - 1)== '/') {
-          strip--;
-        }
-        if (path != null) {
-          path = path.substring(strip);
-        }
-      }
-
-      Matcher m;
-      if (path != null && (m = pattern.matcher(path)).matches()) {
-        if (!isEmpty(methods) && !containsMethod(request)) {
-          // If I'm here path or path pattern matches, but the method is wrong
-          return 405;
-        }
-
-        context.matchRest = -1;
-        context.normalizedMatch = useNormalizedPath;
-
-        if (m.groupCount() > 0) {
-          if (!exactPath) {
-            context.matchRest = m.start("rest");
-            // always replace
-            context.pathParams()
-              .put("*", path.substring(context.matchRest));
-          }
-
-          if (!isEmpty(groups)) {
-            // Pattern - named params
-            // decode the path as it could contain escaped chars.
-            final int len = Math.min(groups.size(), m.groupCount());
-            for (int i = 0; i < len; i++) {
-              final String k = groups.get(i);
-              String undecodedValue;
-              // We try to take value in three ways:
-              // 1. group name of type p0, p1, pN (most frequent and used by vertx params)
-              // 2. group name inside the regex
-              // 3. No group name
-              try {
-                undecodedValue = m.group("p" + i);
-              } catch (IllegalArgumentException e) {
-                try {
-                  undecodedValue = m.group(k);
-                } catch (IllegalArgumentException e1) {
-                  // Groups starts from 1 (0 group is total match)
-                  undecodedValue = m.group(i + 1);
-                }
-              }
-              if (undecodedValue != null) {
-                addPathParam(context, k, undecodedValue);
-              }
-            }
-          } else {
-            // Straight regex - un-named params
-            // decode the path as it could contain escaped chars.
-            if (!isEmpty(namedGroupsInRegex)) {
-              for (String namedGroup : namedGroupsInRegex) {
-                String namedGroupValue = m.group(namedGroup);
-                if (namedGroupValue != null) {
-                  addPathParam(context, namedGroup, namedGroupValue);
-                }
-              }
-            }
-            for (int i = 0; i < m.groupCount(); i++) {
-              String group = m.group(i + 1);
-              if (group != null) {
-                final String k = "param" + i;
-                addPathParam(context, k, group);
-              }
-            }
-          }
-        }
-      } else {
-        return 404;
-      }
-    } else {
-      // no pattern check for wrong method
-      if (!isEmpty(methods) && !containsMethod(request)) {
-        // If I'm here path or path pattern matches, but the method is wrong
-        return 405;
-      }
-    }
-
+  public int matchesHeaders(RoutingContextImplBase context) {
     if (!isEmpty(consumes)) {
       // Can this route consume the specified content type
       MIMEHeader contentType = context.parsedHeaders().contentType();
@@ -1181,86 +1009,12 @@ public final class RouteState {
     return 0;
   }
 
-  private boolean pathMatches(String mountPoint, RoutingContext ctx) {
-    final boolean rootRouter = mountPoint == null;
-    final boolean pathEndsWithSlash;
-    final String thePath;
-
-    if (rootRouter) {
-      thePath = path;
-      pathEndsWithSlash = this.pathEndsWithSlash;
-    } else {
-      boolean mountPointEndsWithSlash = mountPoint.charAt(mountPoint.length() - 1) == '/';
-      // path is "/"
-      if (path.length() == 1) {
-        // mount point is always assumed to be a directory so
-        // we must ignore the final slash
-        thePath = mountPoint;
-        // so this is a special case we can't consider the configured route but the mount point itself
-        pathEndsWithSlash = mountPointEndsWithSlash;
-      } else {
-        // solve the double slash when mount point ends with slash
-        if (mountPointEndsWithSlash) {
-          thePath = mountPoint + path.substring(1);
-        } else {
-          thePath = mountPoint + path;
-        }
-        pathEndsWithSlash = this.pathEndsWithSlash;
-      }
-    }
-
-    String requestPath;
-
-    if (useNormalizedPath) {
-      // never null
-      requestPath = ctx.normalizedPath();
-    } else {
-      requestPath = ctx.request().path();
-      // can be null
-      if (requestPath == null) {
-        requestPath = "/";
-      }
-    }
-
-    if (exactPath) {
-      // exact path has no "rest"
-      ctx.pathParams()
-        .remove("*");
-
-      return pathMatchesExact(thePath, requestPath, pathEndsWithSlash);
-    } else {
-      if (pathEndsWithSlash) {
-        // the route expects a path that ends in "/*". This is a special case
-        // we need to optionally allow any request just like if it was a "*" but
-        // treat the slash
-        final int pathLen = thePath.length();
-        final int reqLen = requestPath.length();
-
-        if (reqLen < pathLen - 2) {
-          // we miss at least 2 characters
-          return false;
-        }
-
-        if (reqLen == pathLen - 1) {
-          // request misses 1 character, there is the chance that this request doesn't include the final slash
-          // because the mount path ended with a wildcard we are relaxed in the check
-          if (thePath.regionMatches(0, requestPath, 0, pathLen - 1)) {
-            // handle the "rest" as path param *, always known to be empty
-            ctx.pathParams()
-              .put("*", "/");
-            return true;
-          }
-        }
-      }
-
-      if (requestPath.startsWith(thePath)) {
-        // handle the "rest" as path param *
-        ctx.pathParams()
-          .put("*", RFC3986.decodeURIComponent(requestPath.substring(thePath.length()), false));
-        return true;
-      }
-      return false;
-    }
+  /**
+   * @return whether the path is {@code /} or {@code /*}. In a sub router this is a special case: such a route is
+   *         a route on the mount point of the sub router, and not on what follows the mount point
+   */
+  public boolean isMountPointPath() {
+    return path != null && path.length() == 1 && regex == null;
   }
 
   private boolean virtualHostMatches(HttpServerRequest request) {
@@ -1299,74 +1053,12 @@ public final class RouteState {
     return virtualHostPattern.matcher(host).matches();
   }
 
-  private static boolean pathMatchesExact(String base, String other, boolean significantSlash) {
-    // Ignore trailing slash when matching paths
-    int len = other.length();
-
-    if (significantSlash) {
-      if (other.charAt(len -1) != '/') {
-        // final slash is significant but missing
-        return false;
-      }
-    } else {
-      if (other.charAt(len -1) == '/') {
-        // final slash is not significant, ignore it
-        len--;
-        if (base.length() != len) {
-          return false;
-        }
-        // content must match
-        return other.regionMatches(0, base, 0, len);
-      }
-    }
-    // content must match
-    return other.equals(base);
-  }
-
-  private void addPathParam(RoutingContext context, String name, String value) {
-    HttpServerRequest request = context.request();
-    final String decodedValue = RFC3986.decodeURIComponent(value, false);
-    if (!request.params().contains(name)) {
-      request.params().add(name, decodedValue);
-    }
-    context.pathParams().put(name, decodedValue);
-  }
-
   boolean hasNextContextHandler(RoutingContextImplBase context) {
     return context.currentRouteNextHandlerIndex() < getContextHandlersLength();
   }
 
   boolean hasNextFailureHandler(RoutingContextImplBase context) {
     return context.currentRouteNextFailureHandlerIndex() < getFailureHandlersLength();
-  }
-
-  /**
-   * This replace ContextInternal#dispatch in order to avoid breaking changes with the handler failure rerouting,
-   * we still want to report the error to the context for proper unit testing.
-   */
-  private void dispatch(RoutingContextImplBase context, Handler<RoutingContext> handler) {
-    try {
-      handler.handle(context);
-    } catch (AssertionError t) {
-      // Report to Vert.x context for JUnit integration
-      ContextInternal ctx = ((HttpServerRequestInternal) context.request()).context();
-      try {
-        ctx.reportException(t);
-      } catch (Throwable ignore) {
-      }
-      // Rethrow as it is expected
-      throw t;
-    }
-  }
-
-  void handleContext(RoutingContextImplBase context) {
-    Handler<RoutingContext> handler = contextHandlers.get(context.currentRouteNextHandlerIndex() - 1);
-    dispatch(context, handler);
-  }
-
-  void handleFailure(RoutingContextImplBase context) {
-    Handler<RoutingContext> handler = failureHandlers.get(context.currentRouteNextFailureHandlerIndex() - 1);
-    dispatch(context, handler);
   }
 
   public String getName() {
@@ -1376,8 +1068,8 @@ public final class RouteState {
     if (path != null) {
       return path;
     }
-    if (pattern != null) {
-      return pattern.pattern();
+    if (regex != null) {
+      return regex;
     }
     return null;
   }
@@ -1397,10 +1089,9 @@ public final class RouteState {
       ", contextHandlers=" + contextHandlers +
       ", failureHandlers=" + failureHandlers +
       ", added=" + added +
-      ", pattern=" + pattern +
+      ", regex=" + regex +
       ", groups=" + groups +
       ", useNormalizedPath=" + useNormalizedPath +
-      ", namedGroupsInRegex=" + namedGroupsInRegex +
       ", virtualHostPattern=" + virtualHostPattern +
       ", pathEndsWithSlash=" + pathEndsWithSlash +
       ", exclusive=" + exclusive +

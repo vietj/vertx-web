@@ -211,8 +211,8 @@ public class RouteRegexBuilderTest {
     }
     // a segment followed by another one is matched once
     assertEquals("/(?>(?<p0>[^/]+)(?=/))/(?<p1>[^/]+)/?", PathParamRoutes.pattern(router, "/:a/:b").pattern());
-    // only the rest differs
-    assertEquals("/(?>(?<p0>[^/]+)(?=/))/(?<rest>(?s:.*))", PathParamRoutes.pattern(router, "/:a/*").pattern());
+    // the final slash is optional: the segment ends at a slash or at the end of the path, and the rest differs
+    assertEquals("/(?>(?<p0>[^/]+)(?=/|\\z))(?:/(?<rest>(?s:.*)))?", PathParamRoutes.pattern(router, "/:a/*").pattern());
     assertEquals("/(?<p0>[^/]+)(?<rest>(?s:.*))", PathParamRoutes.pattern(router, "/:a*").pattern());
   }
 
@@ -313,20 +313,20 @@ public class RouteRegexBuilderTest {
   }
 
   /**
-   * The setting of the router applies to the routes created after it is set.
+   * The setting of the router applies to all its routes, among which those created before it is set.
    */
   @Test
   public void testLinearSetting() {
     String route = "/:name.:ext";
     String legacy = PathParamRoutes.legacyPattern(route).pattern();
     Router router = Router.router(null);
-    io.vertx.ext.web.Route linear = router.route(route);
-    router.pathMatching(MatchingEngine.REGEX_LEGACY);
-    io.vertx.ext.web.Route notLinear = router.route(route);
-    router.pathMatching(MatchingEngine.REGEX_LINEAR);
-    assertNotEquals(legacy, ((io.vertx.ext.web.impl.RouteImpl) linear).state().getPattern().pattern());
-    assertEquals(legacy, ((io.vertx.ext.web.impl.RouteImpl) notLinear).state().getPattern().pattern());
     assertNotEquals(legacy, PathParamRoutes.pattern(router, route).pattern());
+    router.pathMatching(MatchingEngine.REGEX_LEGACY);
+    assertEquals(legacy, PathParamRoutes.pattern(router, route).pattern());
+    // a route that the linear matching rejects
+    router.route("/point/:x::integer:y::integer").handler(ctx -> {});
+    assertThrows(IllegalArgumentException.class, () -> router.pathMatching(MatchingEngine.REGEX_LINEAR));
+    assertEquals(MatchingEngine.REGEX_LEGACY, ((io.vertx.ext.web.impl.RouterImpl) router).matchingEngine());
   }
 
   private static final char[] ALPHABET = {'a', '1', '-', '.'};

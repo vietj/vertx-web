@@ -465,7 +465,8 @@ public interface Router extends Handler<HttpServerRequest> {
    * Set how the routes of this router match the path of a request, when they declare parameters. The default is
    * {@link MatchingEngine#REGEX_LINEAR}.
    * <p>
-   * The engine applies to the routes created after it is set, and is not inherited by sub routers. It does not
+   * The engine applies to all the routes of this router, whether they are created before or after it is set, and is
+   * not inherited by sub routers. Setting an engine that rejects the path of a route of this router fails. It does not
    * apply to the regular expressions you provide, e.g. with {@link #routeWithRegex(String)}, nor to virtual hosts,
    * see {@link Route#virtualHost(String, boolean)}.
    *

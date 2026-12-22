@@ -58,7 +58,7 @@ public abstract class WebTestBase {
   protected Router router;
 
   /**
-   * @return the engine of the routers of the test, a test class is extended to run its tests with the other
+   * @return the engine of the routers of the test, a test class is extended to run its tests with another
    *         engine
    */
   protected MatchingEngine matchingEngine() {
@@ -69,7 +69,7 @@ public abstract class WebTestBase {
    * @return whether the virtual hosts of the test are matched in linear time
    */
   protected boolean linear() {
-    return matchingEngine() == MatchingEngine.REGEX_LINEAR;
+    return matchingEngine() != MatchingEngine.REGEX_LEGACY;
   }
 
   /**

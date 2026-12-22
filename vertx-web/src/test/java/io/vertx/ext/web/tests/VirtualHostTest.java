@@ -125,7 +125,7 @@ public class VirtualHostTest extends WebTestBase {
   @MethodSource("expensiveVirtualHosts")
   public void testExpensiveVirtualHost(String virtualHost, String prefix, String unit, String tail) {
     router.route().virtualHost(virtualHost, linear()).handler(ctx -> ctx.response().end());
-    String host = PathParamsRoutingTest.generate(matchingEngine() == MatchingEngine.REGEX_LINEAR, prefix, unit, tail);
+    String host = PathParamsRoutingTest.generate(matchingEngine() != MatchingEngine.REGEX_LEGACY, prefix, unit, tail);
     long now = System.currentTimeMillis();
     testRequest(webClient.get(8080, "localhost", "/").putHeader("Host", host).send(), 404, "Not Found");
     long elapsed = System.currentTimeMillis() - now;

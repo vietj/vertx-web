@@ -133,10 +133,10 @@ public class WebExamples {
       // `/some/path/subdir`
       // `/some/path/subdir/blah.html`
       //
+      // but **ALSO**:
+      // `/some/path` the final slash is optional with a wildcard, this applies
+      //              to paths with parameters too, e.g. `/some/:param/*`
       // but **NOT**:
-      // `/some/path` the final slash is never optional with a wildcard to
-      //              handle sub routing and composition without risking wrong
-      //              configuration like bellow:
       // `/some/patha`
       // `/some/patha/`
       // etc...

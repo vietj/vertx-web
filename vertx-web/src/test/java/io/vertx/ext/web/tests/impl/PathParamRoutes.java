@@ -17,7 +17,8 @@ package io.vertx.ext.web.tests.impl;
 
 import io.vertx.ext.web.MatchingEngine;
 import io.vertx.ext.web.Router;
-import io.vertx.ext.web.impl.RouteImpl;
+import io.vertx.ext.web.impl.RouterImpl;
+import io.vertx.ext.web.impl.routing.RouteRegexBuilder;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -68,10 +69,15 @@ final class PathParamRoutes {
   }
 
   /**
-   * @return the regex of the route
+   * @return the regex of a route of the router, {@code null} for a path without params
    */
   static Pattern pattern(Router router, String path) {
-    return ((RouteImpl) router.route(path)).state().getPattern();
+    // the router checks the path
+    router.route(path);
+    if (path.indexOf(':') == -1) {
+      return null;
+    }
+    return Pattern.compile(RouteRegexBuilder.create(((RouterImpl) router).matchingEngine()).pathRegex(path));
   }
 
   /**
@@ -107,7 +113,8 @@ final class PathParamRoutes {
           return "expected param " + i + "=" + expected.group(group) + " and not " + actual.group(group);
         }
       }
-      if (wildcard && !expected.group("rest").equals(actual.group("rest"))) {
+      // the rest is null when the path misses the optional final slash
+      if (wildcard && !java.util.Objects.equals(expected.group("rest"), actual.group("rest"))) {
         return "expected rest=" + expected.group("rest") + " and not " + actual.group("rest");
       }
     }

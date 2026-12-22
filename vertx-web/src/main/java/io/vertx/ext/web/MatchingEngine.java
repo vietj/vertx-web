@@ -55,5 +55,25 @@ public enum MatchingEngine {
    * @deprecated this engine is kept for backward compatibility and will be removed in Vert.x 6
    */
   @Deprecated
-  REGEX_LEGACY
+  REGEX_LEGACY,
+
+  /**
+   * Paths are matched without regular expressions, by the path matcher of vertx-router: the paths of the routes of
+   * a router are the branches of a tree with a level for each path segment, that is walked once for a request. The
+   * time is proportional to the length of the request, and what the routes have in common is matched once.
+   * <p>
+   * It applies to all the routes that have a path, whether they declare parameters or not.
+   * <p>
+   * A route matches the same requests and captures the same values as with {@link #REGEX_LINEAR}, except that:
+   * <ul>
+   *   <li>an {@code integer} and a {@code number} parameter have any number of digits and can start with zeros,
+   *   like with {@link #REGEX_LEGACY}.</li>
+   *   <li>the paths that {@link #REGEX_LINEAR} rejects are accepted, they are matched in linear time too.</li>
+   *   <li>a path that declares parameters is rejected with an {@link IllegalArgumentException} when the extended
+   *   names of parameters are enabled.</li>
+   * </ul>
+   * <p>
+   * This engine is a prototype.
+   */
+  TRIE_LINEAR
 }

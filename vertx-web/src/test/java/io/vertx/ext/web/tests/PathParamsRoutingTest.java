@@ -87,6 +87,7 @@ public class PathParamsRoutingTest extends WebTestBase {
   @Test
   public void testAdjacentNumbers() {
     if (matchingEngine() == MatchingEngine.REGEX_LINEAR) {
+      // the regex of such a path cannot be matched in linear time
       org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> router.route("/point/:x::integer:y::integer"));
     } else {
       route("/point/:x::integer:y::integer", "x", "y");
@@ -100,7 +101,11 @@ public class PathParamsRoutingTest extends WebTestBase {
   public void testWildcard() {
     route("/static/:name.:ext/*", "name", "ext", "*");
     testRequest(HttpMethod.GET, "/static/a.b.c/d/e", 200, "a.b|c|d/e");
-    testRequest(HttpMethod.GET, "/static/a.b", 404, "Not Found");
+    // the final slash is optional, like for a path without params
+    testRequest(HttpMethod.GET, "/static/a.b.c", 200, "a.b|c|/");
+    testRequest(HttpMethod.GET, "/static/a.b.c/", 200, "a.b|c|");
+    testRequest(HttpMethod.GET, "/static/a.b.cd/e", 200, "a.b|cd|e");
+    testRequest(HttpMethod.GET, "/static/ab", 404, "Not Found");
   }
 
   /**
@@ -108,7 +113,7 @@ public class PathParamsRoutingTest extends WebTestBase {
    */
   @Test
   public void testRegexChars() {
-    boolean linear = matchingEngine() == MatchingEngine.REGEX_LINEAR;
+    boolean linear = matchingEngine() != MatchingEngine.REGEX_LEGACY;
     route("/a*b/:name.:ext", "name", "ext");
     testRequest(HttpMethod.GET, "/a*b/x.y", linear ? 200 : 404, linear ? "x|y" : "Not Found");
     testRequest(HttpMethod.GET, "/aab/x.y", linear ? 404 : 200, linear ? "Not Found" : "x|y");
@@ -119,7 +124,7 @@ public class PathParamsRoutingTest extends WebTestBase {
    */
   @Test
   public void testWildcardWithLineTerminator() throws Exception {
-    boolean linear = matchingEngine() == MatchingEngine.REGEX_LINEAR;
+    boolean linear = matchingEngine() != MatchingEngine.REGEX_LEGACY;
     router.route("/files/:name*").handler(ctx -> ctx.response().setStatusMessage(ctx.pathParam("name") + "|" + ctx.pathParam("*").length()).end());
     io.vertx.core.net.NetClient netClient = vertx.createNetClient();
     try {
@@ -169,7 +174,7 @@ public class PathParamsRoutingTest extends WebTestBase {
   public void testExpensivePathWithNextRoute() {
     router.route("/:name.:version.:ext").handler(ctx -> ctx.response().end("first"));
     router.route().handler(ctx -> ctx.response().end("second"));
-    testRequest(HttpMethod.GET, generate(matchingEngine() == MatchingEngine.REGEX_LINEAR, "/", ".", "/!"), 200, "OK", "second");
+    testRequest(HttpMethod.GET, generate(matchingEngine() != MatchingEngine.REGEX_LEGACY, "/", ".", "/!"), 200, "OK", "second");
     testRequest(HttpMethod.GET, "/lib.1.jar", 200, "OK", "first");
     testRequest(HttpMethod.GET, "/" + "a".repeat(2000) + ".1.jar", 200, "OK", "first");
   }
@@ -184,7 +189,7 @@ public class PathParamsRoutingTest extends WebTestBase {
   public void testExpensiveRoutePath(String path, String prefix, String unit, String tail) {
     router.route(path).handler(ctx -> ctx.response().end());
     long now = System.currentTimeMillis();
-    testRequest(HttpMethod.GET, generate(matchingEngine() == MatchingEngine.REGEX_LINEAR, prefix, unit, tail), HttpResponseStatus.NOT_FOUND);
+    testRequest(HttpMethod.GET, generate(matchingEngine() != MatchingEngine.REGEX_LEGACY, prefix, unit, tail), HttpResponseStatus.NOT_FOUND);
     long elapsed = System.currentTimeMillis() - now;
     assertTrue(elapsed < 5000, "Was " + elapsed + " ms");
   }

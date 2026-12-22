@@ -451,6 +451,16 @@ public class SubRouterTest extends WebTestBase {
   }
 
   @Test
+  public void testNormalizedWithParams() throws Exception {
+    Router subRouter = Router.router(vertx);
+    router.route("/api/:version/*").subRouter(subRouter);
+    subRouter.route("/").handler(rc -> rc.response().setStatusMessage("sausages").end());
+    testRequest(HttpMethod.GET, "/api/1/", 200, "sausages");
+    testRequest(HttpMethod.GET, "/api/1", 404, "Not Found");
+    testRequest(HttpMethod.GET, "/api/1///", 200, "sausages");
+  }
+
+  @Test
   public void testStackOverflow() throws Exception {
 
     router.get("/files/:id/info").handler(ctx -> ctx.response().end());

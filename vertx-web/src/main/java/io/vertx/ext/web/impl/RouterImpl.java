@@ -16,6 +16,8 @@
 
 package io.vertx.ext.web.impl;
 
+import io.vertx.router.matcher.RouteMatcher;
+import io.vertx.ext.web.impl.routing.WebRoutingBuilder;
 import io.vertx.core.Handler;
 import io.vertx.core.Vertx;
 import io.vertx.core.http.HttpMethod;
@@ -29,6 +31,7 @@ import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
 
 import java.util.*;
+import java.util.function.Function;
 
 /**
  * This class is thread-safe
@@ -42,10 +45,11 @@ public class RouterImpl implements Router {
   private final Vertx vertx;
 
   private volatile RouterState state;
+  // The routing of the routes, created when needed and dropped when the routes change
+  private volatile RouteMatcher<RouteImpl> routing;
 
   // Read by a route when it generates its regex
-  private volatile MatchingEngine pathMatching = MatchingEngine.REGEX_LINEAR;
-
+  private volatile MatchingEngine matchingEngine = MatchingEngine.REGEX_LINEAR;
   public RouterImpl(Vertx vertx) {
     this.vertx = vertx;
     this.state = new RouterState(this);
@@ -69,7 +73,7 @@ public class RouterImpl implements Router {
       LOG.trace("Router: " + System.identityHashCode(this) + " accepting request " + request.method() + " " + request.absoluteURI());
     }
 
-    RoutingContextImpl routingContext = new RoutingContextImpl(null, this, request, state.getRoutes());
+    RoutingContextImpl routingContext = new RoutingContextImpl(null, this, request, routing());
     routingContext.route();
   }
 
@@ -261,19 +265,20 @@ public class RouterImpl implements Router {
   @Override
   public synchronized Router clear() {
     state = state.clearRoutes();
+    routing = null;
     return this;
   }
 
   @Override
   public void handleContext(RoutingContext ctx) {
     final RoutingContextInternal ctxi = (RoutingContextInternal) ctx;
-    new RoutingContextWrapper(getAndCheckRoutePath(ctxi), state.getRoutes(), ctxi, this).next();
+    new RoutingContextWrapper(getAndCheckRoutePath(ctxi), routing(), ctxi, this).next();
   }
 
   @Override
   public void handleFailure(RoutingContext ctx) {
     final RoutingContextInternal ctxi = (RoutingContextInternal) ctx;
-    new RoutingContextWrapper(getAndCheckRoutePath(ctxi), state.getRoutes(), ctxi, this).next();
+    new RoutingContextWrapper(getAndCheckRoutePath(ctxi), routing(), ctxi, this).next();
   }
 
   @Override
@@ -320,14 +325,46 @@ public class RouterImpl implements Router {
     return state.isAllowEncodedPathSeparators();
   }
 
+  /**
+   * Add a route to the routing that is built.
+   *
+   * @throws IllegalArgumentException when the path of the route is not valid
+   */
+  private static void add(WebRoutingBuilder<RouteImpl> builder, RouteState route) {
+    if (route.getRegex() != null) {
+      builder.addRegex(route.getRoute(), route.getRegex(), route.getGroups(), route.isUseNormalizedPath());
+    } else if (route.getPath() != null) {
+      // the path as it was written
+      String path = route.isExactPath() ? route.getPath() : route.getPath() + "*";
+      builder.addPath(route.getRoute(), path, route.isUseNormalizedPath());
+    } else {
+      builder.add(route.getRoute(), route.isUseNormalizedPath());
+    }
+  }
+
+  /**
+   * Validate the path of a route for a matching engine: the route is added to a routing that is not built.
+   *
+   * @throws IllegalArgumentException when the path of the route is not valid
+   */
+  private static void validate(MatchingEngine matchingEngine, RouteState route) {
+    add(new WebRoutingBuilder<>(matchingEngine), route);
+  }
+
   @Override
-  public Router pathMatching(MatchingEngine engine) {
-    pathMatching = Objects.requireNonNull(engine);
+  public synchronized Router pathMatching(MatchingEngine engine) {
+    Objects.requireNonNull(engine);
+    // the routes that exist are matched by the new engine
+    for (RouteImpl route : state.getRoutes()) {
+      validate(engine, route.state());
+    }
+    this.matchingEngine = engine;
+    this.routing = null;
     return this;
   }
 
-  public MatchingEngine getPathMatching() {
-    return pathMatching;
+  public MatchingEngine matchingEngine() {
+    return matchingEngine;
   }
 
   @Override
@@ -343,7 +380,10 @@ public class RouterImpl implements Router {
   }
 
   synchronized void add(RouteImpl route) {
+    // the matching engine can have changed since the path of the route was set
+    validate(matchingEngine, route.state());
     state = state.addRoute(route);
+    routing = null;
     // notify the listeners as the routes are changed
     if (state.getModifiedHandler() != null) {
       state.getModifiedHandler().handle(this);
@@ -352,6 +392,7 @@ public class RouterImpl implements Router {
 
   synchronized void remove(RouteImpl route) {
     state = state.removeRoute(route);
+    routing = null;
     // notify the listeners as the routes are changed
     if (state.getModifiedHandler() != null) {
       state.getModifiedHandler().handle(this);
@@ -362,8 +403,41 @@ public class RouterImpl implements Router {
     return vertx;
   }
 
-  Iterator<RouteImpl> iterator() {
-    return state.getRoutes().iterator();
+  /**
+   * The path of a route changed.
+   */
+  synchronized void routeChanged() {
+    routing = null;
+  }
+
+  /**
+   * Validate the path of a route of this router, when it is set.
+   *
+   * @throws IllegalArgumentException when the path of the route is not valid
+   */
+  void validateRoute(RouteState route) {
+    validate(matchingEngine, route);
+  }
+
+  /**
+   * @return the routing of the routes
+   */
+  RouteMatcher<RouteImpl> routing() {
+    RouteMatcher<RouteImpl> routing = this.routing;
+    if (routing == null) {
+      synchronized (this) {
+        routing = this.routing;
+        if (routing == null) {
+          WebRoutingBuilder<RouteImpl> builder = new WebRoutingBuilder<>(matchingEngine);
+          for (RouteImpl route : state.getRoutes()) {
+            add(builder, route.state());
+          }
+          routing = builder.build();
+          this.routing = routing;
+        }
+      }
+    }
+    return routing;
   }
 
   Handler<RoutingContext> getErrorHandlerByStatusCode(int statusCode) {
@@ -385,7 +459,14 @@ public class RouterImpl implements Router {
     // regex
     if (ctx.restIndex() != -1) {
       // if we're on a sub router already we need to skip the matched path
-      return ctx.basePath();
+      String basePath = ctx.basePath();
+      String routePath = route.getPath();
+      if (routePath != null && routePath.endsWith("/") && !basePath.endsWith("/")) {
+        // the request misses the final slash of the mount path, the mount point keeps it
+        // like it does for a path without params
+        basePath += "/";
+      }
+      return basePath;
     } else {
       // failure did not match
       throw new IllegalStateException("Sub routers must be mounted on paths (constant or parameterized)");
